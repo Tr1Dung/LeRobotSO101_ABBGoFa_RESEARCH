@@ -120,6 +120,21 @@ Nothing to create. Enabling option 3124-1 makes Configuration > Communication > 
 
 Open items: screen capture of keyboard jogging for the lecturer; ask lecturer about Education licence, real GoFa access and EGM port; decide whether to delete old project ABB_teleop (8.2.2).
 
-## 10. Sources
+## 10. Git and GitHub (two copies of the repo)
+Two repos hold the same work; the laptop folder is the working copy.
+- Main (personal): https://github.com/Tr1Dung/SO101_GOFA_RESEARCH (private), remote name `origin`.
+- Second copy (organisation): https://github.com/AIR-research/SO101_GOFA_RESEARCH (private), remote name `org`.
+- `origin` has two push URLs (personal + organisation), so one `git push` updates both. Check with `git remote -v`: `origin` shows one fetch URL and two push URLs.
+- Normal routine: edit files on the laptop, commit in GitHub Desktop, Push. Then check both repos match: `git ls-remote origin main` and `git ls-remote org main` should show the same commit hash.
+- If only one repo updated (GitHub Desktop pushes to `origin` only; not yet tested that it uses both push URLs), finish from PowerShell with `git push` or `git push org main`.
+- Do not edit files on the GitHub website in either repo; it makes the two repos diverge and the next push fails.
+- Do not change the remote URL in GitHub Desktop (Repository > Repository settings > Remote); it can overwrite the two push URLs. If that happens, re-run:
+  `git remote set-url --add --push origin https://github.com/Tr1Dung/SO101_GOFA_RESEARCH.git`
+  `git remote set-url --add --push origin https://github.com/AIR-research/SO101_GOFA_RESEARCH.git`
+- Do not use the GitHub "Transfer ownership" button; it moves the repo and changes who owns it.
+- Ownership: in the organisation repo, organisation owners have admin control (rename, delete, access). Your personal repo is the copy you fully control.
+- `AIR-research/TriDungSpace` is an abandoned empty repo created by the organisation; do not use it.
+
+## 11. Sources
 - ABB-EGM-Python: https://github.com/FLo-ABB/ABB-EGM-Python
 - yumi_realtime (reference only, needs a YuMi and ROS): https://github.com/uynitsuj/yumi_realtime

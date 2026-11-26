@@ -91,3 +91,29 @@ Context: ACT (50 episodes, 20,000 steps on Colab, LeRobot v0.6.1) running on the
 2. If teleop is jerky: grep the PID values, tune P then D.
 3. If teleop is smooth: look for chunk-smoothing options in `lerobot-rollout --help` and test them.
 4. Keep using `--duration=10` and keep a hand on the power switch for every test.
+
+---
+
+## Evening addendum: GitHub setup (two repos)
+
+Goal: keep one personal repo (main) and one copy in the research organisation.
+
+### What we did
+- Pushed the project folder to GitHub: personal repo `Tr1Dung/SO101_GOFA_RESEARCH` (private) and organisation repo `AIR-research/SO101_GOFA_RESEARCH` (private).
+- Set the laptop folder's `origin` to the personal repo with two push URLs (personal + organisation), plus a separate `org` remote.
+- Verified both repos on the same commit: `git ls-remote origin main` and `git ls-remote org main` both returned `4515d768912a55133616496193b8b952e656e1d5`.
+
+### Problems and fixes
+- Claude temporarily pointed GitHub Desktop's `origin` at the abandoned organisation repo `AIR-research/TriDungSpace` and pushed once (result not confirmed, so it may hold a stray copy of the files). `origin` was set back to the personal repo and the URL checked. Ask an organisation owner to delete `TriDungSpace` if it should be cleaned up.
+- The personal repo briefly seemed to have disappeared from the profile page after an ownership change attempt. Later checks showed both repos exist and match. Lesson: do not use the "Transfer ownership" button, and check `git ls-remote` on each remote before drawing conclusions.
+- Early `Everything up-to-date` messages were misread as a missing repo; they were correct because the repo already had the commits.
+- GitHub Desktop only manages `origin`; extra remotes need PowerShell.
+
+### Input / Output
+- Input: existing commits (`Initial commit`, `Update project description in README.md`), the two repos, GitHub Desktop, PowerShell.
+- Output: both repos in sync; push routine written in B.MasterManual.md section 10.
+
+### Open items
+- Test that GitHub Desktop's Push button updates both repos (compare `git ls-remote` hashes after the next commit).
+- Decide with the lecturer whether the organisation copy should stay private or be shared more widely.
+- Ask an organisation owner to delete `AIR-research/TriDungSpace`.
