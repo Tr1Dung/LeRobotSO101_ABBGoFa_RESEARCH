@@ -1,0 +1,8 @@
+# Third-party CAD (licence forbids redistribution: SCHUNK CC BY-ND 4.0, OV9732 model)
+**/reference_DO_NOT_COMMIT/
+*.sldprt
+*.SLDPRT
+*.sldasm
+*.SLDASM
+# Python cache
+__pycache__/

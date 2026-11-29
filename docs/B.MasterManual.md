@@ -6,7 +6,7 @@ Daily history lives in journal1.md, journal2.md, ... (what we did, input, output
 Project goal: teleoperate an ABB GoFa robot arm with an SO101 leader arm (move the leader by hand, the GoFa follows).
 Owner: Big Daddy (Pham Tri Dung), RMIT Vietnam. Weekly tasks come from the lecturer: (1) reproduce ABB-EGM-Python, (2) keyboard jog per joint, (3) plug in the SO101 leader.
 
-Status (23 Nov 2026, Day 1): simulation setup done; RAPID program runs to EGMRunJoint; keyboard script written. User reported tasks 1 and 2 finished; "Connected" and joint motion were not seen by Claude. Task 3 (SO101 leader) not started.
+Status (29 Nov 2026, after session 3): simulation setup done; keyboard control run by Big Daddy from scratch (tasks 1 and 2). Lab hardware built (light box, camera positions). Gripper identified (SCHUNK Co-act EGP-C 64, digital I/O). Flange clamp v3 designed and documented, not yet fitted. Task 3 (SO101 leader) not started.
 
 Working agreement: Big Daddy owns the pipeline understanding and decisions; Claude does the repetitive configuration and reports what it changed; Big Daddy runs the routine by hand now and then to keep the skill.
 
@@ -68,6 +68,8 @@ Root: C:\Users\dungt\Documents\SO101_GOFA_RESEARCH\
 - docs\A.ResearchPlan\research_plan.md : research plan (policy choice, dataset and evaluation rules)
 - docs\B.MasterManual.md : this file
 - docs\journal1.md, journal2.md, ... : daily journals
+- hardware\flange_clamp_v3\ : gripper flange clamp (current); other hardware\ folders are superseded designs
+- .gitignore : keeps third-party CAD (any folder named reference_DO_NOT_COMMIT) out of GitHub
 RobotStudio projects: C:\Users\dungt\Documents\RobotStudio\Projects\ABB_teleop_rw7 (current, RobotWare 7.21.6) and ABB_teleop (older, RobotWare 8.2.2, kept).
 Python: use `py`, NOT `python` (`python` in the terminal is MSYS2 with no pip). Installed in Python 3.14: ABBRobotEGM, pynput, numpy.
 
@@ -135,6 +137,22 @@ Two repos hold the same work; the laptop folder is the working copy.
 - Ownership: in the organisation repo, organisation owners have admin control (rename, delete, access). Your personal repo is the copy you fully control.
 - `AIR-research/TriDungSpace` is an abandoned empty repo created by the organisation; do not use it.
 
-## 11. Sources
+## 11. Gripper and camera mounts
+Gripper: SCHUNK Co-act EGP-C 64-N-N-GoFa (ID 1468551). 10 mm stroke per jaw, 65-230 N, 24 V, 2 x M8 connectors, 125.5 x 86.4 x 146.7 mm.
+- Control: digital I/O (SCHUNK software add-in for ABB). EGM does not open or close it; teleop needs a separate I/O path.
+- CAD: Downloads\PARTserver...\SOLIDWORKS (native) + exported STEP in the same folder. Licence CC BY-ND 4.0: never commit it to GitHub.
+- Key geometry (STEP frame: Z = gripper axis, robot flange face Z = -149.2, +Y = SCHUNK-logo face): robot flange ISO 50 (4x M6 on 50 mm circle); wide base about 126 x 87 mm; 4 corner pockets d6.45 at (+-47.5, +-26) with M3 at the bottom.
+- Do not cover the LED strip, service flaps or the collision protective cover.
+
+Flange clamp v3 (hardware\flange_clamp_v3): two halves around the wide base, 4 lugs into the corner pockets, pad on the SCHUNK-logo face.
+- Interface for a camera arm: 2x M4 heat-set inserts, 20 mm apart, pad face at Y = 58.4, centre 18 mm from the robot flange face.
+- Fasteners: 4x M4 x 18 SHCS + nuts (about 1 Nm), 4x M3 x 16 button head, no washer (about 0.5 Nm; only 2.2 mm head room), 2x M4 inserts.
+- Drawings: flange_clamp_v3_drawings.pdf (A3, 1:1). Source: flange_clamp_v3.py (build123d; set SCHUNK_STEP to the STEP path).
+- Not yet verified on the robot: corner-pocket screws, hex-key access with the gripper mounted, cable routing past the +X ear.
+
+Camera: OV9732 USB board, 38 x 38 x 1.6 mm, holes 28 x 28 mm (M2), lens d14 sticking out ~14.7 mm from the board, connector on the back.
+
+## 12. Sources
 - ABB-EGM-Python: https://github.com/FLo-ABB/ABB-EGM-Python
 - yumi_realtime (reference only, needs a YuMi and ROS): https://github.com/uynitsuj/yumi_realtime
+- SCHUNK Co-act EGP-C 64-N-N-GoFa: https://schunk.com/de/en/gripping-systems/parallel-gripper/co-act-egp-c/co-act-egp-c-64-n-n-gofa/p/000000000001468551

@@ -31,7 +31,7 @@ from ABBRobotEGM import EGM
 PORT = 6510               # must match the UDP device (UCdevice) on the controller
 SOFT_RANGE_DEG = 30.0     # each joint may move +/- this much from its start angle
 START_SPEED_DEG_S = 5.0
-MAX_SPEED_DEG_S = 20.0
+MAX_SPEED_DEG_S = 50
 SPEED_STEP = 2.5
 
 KEYMAP = {  # key -> (joint index, direction)
