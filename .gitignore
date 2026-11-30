@@ -6,3 +6,12 @@
 *.SLDASM
 # Python cache
 __pycache__/
+
+# local setup logs (machine-specific)
+setup_report.txt
+setup_lerobot_log.txt
+
+# Windows folder metadata
+desktop.ini
+# Friend's assembly contains a part named "Camera reference": confirm it is not the OV9732 manufacturer model, then remove this line
+Hardware_specs_n_drawings/CoACT_Camera_Mount/CoACT_V4_chamfer_assembly.step
