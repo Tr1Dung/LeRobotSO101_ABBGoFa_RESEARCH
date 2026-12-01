@@ -19,7 +19,7 @@ Learned how a custom robot plugs into LeRobot and what compute policies need; in
 
 ## Done (by Big Daddy)
 - 3D printed the parts for the camera tower and a set of other parts; the tower is fixed to the table rail with the camera on top (workspace photo, 30 Nov).
-- A friend designed a camera holder that attaches to my flange clamp (files in Hardware_specs_n_drawings\CoACT_Camera_Mount, V3 and V4). The printed clamp is on the gripper (workspace photo).
+- Nghia designed a camera holder that attaches to my flange clamp (files in Hardware_specs_n_drawings\CoACT_Camera_Mount, V3 and V4). The printed clamp is on the gripper (workspace photo).
 - Tube holder design added (Hardware_specs_n_drawings\Tube_Holder_CAD, 3MF); the yellow rack with tubes in the workspace photo appears to be it.
 - Calibrated the SO101 leader with LeRobot (leader on COM8, id my_leader). Evidence: run_leader.bat got past connecting to the leader and the calibration check.
 - Plugged in the leader, ran the helper scripts (check_setup, setup_lerobot, calibrate_leader, run_leader).
