@@ -6,7 +6,7 @@ Daily history lives in journal1.md, journal2.md, ... (what we did, input, output
 Project goal: teleoperate an ABB GoFa robot arm with an SO101 leader arm (move the leader by hand, the GoFa follows).
 Owner: Big Daddy (Pham Tri Dung), RMIT Vietnam. Weekly tasks come from the lecturer: (1) reproduce ABB-EGM-Python, (2) keyboard jog per joint, (3) plug in the SO101 leader.
 
-Status (30 Nov 2026, session 4): simulation setup done; keyboard control run by Big Daddy from scratch (tasks 1 and 2). Lab hardware built (light box, camera positions). Gripper identified (SCHUNK Co-act EGP-C 64, digital I/O). Flange clamp v3 printed and fitted; camera tower built; camera holder (friend's design) made for the clamp. LeRobot 0.7.0 installed in C:\Users\dungt\lerobot_env and the leader calibrated. Task 3 (SO101 leader): leader_to_gofa.py written, self-tested offline, and on 30 Nov the leader moved the simulated GoFa in RobotStudio; final signs and scales not yet recorded; nothing run on the real GoFa yet.
+Status (30 Nov 2026, session 4): simulation setup done; keyboard control run by Big Daddy from scratch (tasks 1 and 2). Lab hardware built (light box, camera positions). Gripper identified (SCHUNK Co-act EGP-C 64, digital I/O). Flange clamp v3 printed and fitted; camera tower built; camera holder (friend's design) made for the clamp. LeRobot 0.7.0 installed in C:\Users\dungt\lerobot_env and the leader calibrated. Task 3 (SO101 leader): main.py written, self-tested offline, and on 30 Nov the leader moved the simulated GoFa in RobotStudio; final signs and scales not yet recorded; nothing run on the real GoFa yet.
 
 Working agreement: Big Daddy owns the pipeline understanding and decisions; Claude does the repetitive configuration and reports what it changed; Big Daddy runs the routine by hand now and then to keep the skill.
 
@@ -63,14 +63,14 @@ Safety limits built into the script: starts from the robot's current pose; each 
 
 ## 2. Files and locations
 Root: C:\Users\dungt\Documents\SO101_GOFA_RESEARCH\
-- gofa_teleop\keyboard_joint_jog.py : keyboard jogging script
-- gofa_teleop\EGM_Joint.mod : RAPID module (written by Claude, not from ABB)
-- gofa_teleop\leader_to_gofa.py : SO101 leader -> GoFa over EGM (task 3 draft; `py leader_to_gofa.py --selftest` runs offline)
-- gofa_teleop\*.bat : helpers: check_setup (read-only report), setup_lerobot (one-time install into C:\Users\dungt\lerobot_env), calibrate_leader, run_leader
-- docs\A.ResearchPlan\research_plan.md : research plan (policy choice, dataset and evaluation rules)
+- Software_codes_n_firmware\src\keyboard_joint_jog.py : keyboard jogging script
+- Software_codes_n_firmware\rapid\EGM_Joint.mod : RAPID module (written by Claude, not from ABB)
+- Software_codes_n_firmware\src\main.py : SO101 leader -> GoFa over EGM, split into mapping/safety/leader/fakes modules (see Software_codes_n_firmware\README.md; `py main.py --selftest` runs offline)
+- Software_codes_n_firmware\tools\ : helpers (run_leader.bat, calibrate_leader.bat, check_setup: read-only report, setup_lerobot: one-time install into C:\Users\dungt\lerobot_env)
+- docs\A.ResearchPlan.md : research plan (policy choice, dataset and evaluation rules)
 - docs\B.MasterManual.md : this file
 - docs\journal1.md, journal2.md, ... : daily journals
-- Hardware_specs_n_drawings\flange_clamp_v3\ : gripper flange clamp (current); CoACT_Camera_Mount\ : camera holder for the clamp pad (designed by a friend, V3/V4); Tube_Holder_CAD\ : tube holder for the demo task. Older camera_mount* and flange_clamp_v1/v2 folders are superseded (kept in the repo history)
+- Hardware_specs_n_drawings\CoACT_flange_clamp_v3\ : gripper flange clamp (current; v1 and v2 are older versions); CoACT_Camera_Mount_for_OV9732_v1\ : camera holder for the clamp pad (designed by a friend, V3/V4); Tube_Holder\ : tube holder for the demo task. The older camera_mount* folders are no longer in the working tree (kept in the repo history)
 - .gitignore : keeps third-party CAD (any folder named reference_DO_NOT_COMMIT) out of GitHub
 RobotStudio projects: C:\Users\dungt\Documents\RobotStudio\Projects\ABB_teleop_rw7 (current, RobotWare 7.21.6) and ABB_teleop (older, RobotWare 8.2.2, kept).
 Python: use `py`, NOT `python` (`python` in the terminal is MSYS2 with no pip). Installed in Python 3.14: ABBRobotEGM, pynput, numpy.
@@ -78,7 +78,7 @@ Python: use `py`, NOT `python` (`python` in the terminal is MSYS2 with no pip). 
 ## 3. Every-time routine (order matters)
 1. Open RobotStudio, open project ABB_teleop_rw7. Wait until Controller status (bottom right) is green and the Output shows Motors On / Automatic mode.
 2. PowerShell:
-   cd C:\Users\dungt\Documents\SO101_GOFA_RESEARCH\gofa_teleop
+   cd C:\Users\dungt\Documents\SO101_GOFA_RESEARCH\Software_codes_n_firmware\src
    py keyboard_joint_jog.py
    It prints "Waiting for robot on UDP 6510". Leave it open.
 3. RobotStudio, RAPID tab > Program Pointer (small arrow) > Set Program Pointer to Main in all tasks (a bookmark telling the controller where to start). A yellow arrow appears at PROC main().
@@ -116,7 +116,7 @@ Nothing to create. Enabling option 3124-1 makes Configuration > Communication > 
 - Real robot: set the UCdevice remote address to the PC's IP on the controller network and confirm the EGM port with the lab.
 
 ## 9. SO101 leader teleop (task 3)
-Script: gofa_teleop\leader_to_gofa.py (same EGM loop as the keyboard script; only the source of the target changes).
+Script: Software_codes_n_firmware\src\main.py (same EGM loop as the keyboard script; only the source of the target changes).
 
 Decisions (Big Daddy, 30 Nov):
 - Calibrate the leader once with LeRobot. No calibration on the GoFa (absolute encoders, angles already in degrees); its "calibration" is just a home pose plus limits.
@@ -127,12 +127,12 @@ Decisions (Big Daddy, 30 Nov):
 Safety built in: start from the robot's current pose, +/-30 deg soft range around home, target speed capped at 30 deg/s (also the ramp-in), leader read in its own thread, and if the leader read fails or goes stale the last target is held and re-sent every cycle. ENTER/SPACE = engage/pause (re-references the leader, no jump), ESC = quit.
 
 Run (after the usual RobotStudio routine, GoFa already in its home pose):
-  py leader_to_gofa.py --leader-port COM5 --leader-id <calibration id>
-Tune per joint with --signs and --scales (J1..J6, e.g. --signs 1,-1,1,1,1,-1). Offline test: py leader_to_gofa.py --selftest.
+  py main.py --leader-port COM5 --leader-id <calibration id>
+Tune per joint with --signs and --scales (J1..J6, e.g. --signs 1,-1,1,1,1,-1). Offline test: py main.py --selftest.
 
 Verified: self-test with a fake robot and fake leader (J4 held exactly, soft range, no jump at start, step limit, hold on leader failure, singularity refusal for j5locked). LeRobot 0.7.0 installed in C:\Users\dungt\lerobot_env (Python 3.12): SO101Leader is at lerobot.teleoperators.so_leader, config fields port, use_degrees, id; get_action keys are "<joint>.pos" (degrees for the 5 joints with use_degrees, gripper 0-100). Reported by Big Daddy: the leader moved the simulated GoFa in RobotStudio (30 Nov). NOT verified: final signs and scales, jerkiness/lag, real GoFa.
 
-Still to do: calibrate the leader (calibrate_leader.bat, port COM8, id my_leader; middle pose, ENTER, move each joint through its range), pick the GoFa home pose in RobotStudio (and add a MoveAbsJ to it), record the signs and scales that worked (defaults in run_leader.bat are all +1), then move the logic into a `lerobot_robot_gofa` plugin for data collection.
+Still to do: calibrate the leader (tools\calibrate_leader.bat, port COM8, id my_leader; middle pose, ENTER, move each joint through its range), pick the GoFa home pose in RobotStudio (and add a MoveAbsJ to it), record the signs and scales that worked (defaults in tools\run_leader.bat are all +1), then move the logic into a `lerobot_robot_gofa` plugin for data collection.
 
 Open items: screen capture of keyboard jogging for the lecturer; ask lecturer about Education licence, real GoFa access and EGM port; decide whether to delete old project ABB_teleop (8.2.2).
 
@@ -158,7 +158,7 @@ Gripper: SCHUNK Co-act EGP-C 64-N-N-GoFa (ID 1468551). 10 mm stroke per jaw, 65-
 - Key geometry (STEP frame: Z = gripper axis, robot flange face Z = -149.2, +Y = SCHUNK-logo face): robot flange ISO 50 (4x M6 on 50 mm circle); wide base about 126 x 87 mm; 4 corner pockets d6.45 at (+-47.5, +-26) with M3 at the bottom.
 - Do not cover the LED strip, service flaps or the collision protective cover.
 
-Flange clamp v3 (Hardware_specs_n_drawings\flange_clamp_v3): two halves around the wide base, 4 lugs into the corner pockets, pad on the SCHUNK-logo face.
+Flange clamp v3 (Hardware_specs_n_drawings\CoACT_flange_clamp_v3): two halves around the wide base, 4 lugs into the corner pockets, pad on the SCHUNK-logo face.
 - Interface for a camera arm: 2x M4 heat-set inserts, 20 mm apart, pad face at Y = 58.4, centre 18 mm from the robot flange face.
 - Fasteners: 4x M4 x 18 SHCS + nuts (about 1 Nm), 4x M3 x 16 button head, no washer (about 0.5 Nm; only 2.2 mm head room), 2x M4 inserts.
 - Drawings: flange_clamp_v3_drawings.pdf (A3, 1:1). Source: flange_clamp_v3.py (build123d; set SCHUNK_STEP to the STEP path).

@@ -1,24 +1,24 @@
 """
 SO101 leader arm -> ABB GoFa over EGM (joint mode).  Task 3, simulation first.
 
-Same EGM loop as keyboard_joint_jog.py; only the source of the target changes.
+Entry point: control loop, keyboard clutch, self-test and command line.
+The pieces live in small modules next to this file (see ../README.md):
+  mapping.py  leader -> GoFa joint mapping and profiles
+  safety.py   soft range, speed cap, stale-leader rule
+  leader.py   SO101 leader (LeRobot) and its polling thread
+  fakes.py    fake leader and fake robot for --selftest
 
-Run order (same as the keyboard script):
+Run order (same as keyboard_joint_jog.py):
   1. RobotStudio: put the GoFa in your chosen HOME pose, press Start on EGM_Joint.mod
      (or start this script first: it waits for the robot's first packet).
-  2. py leader_to_gofa.py --leader-port COM5 --leader-id <your calibration id>
+  2. tools\\run_leader.bat   (or: py main.py --leader-port COM8 --leader-id my_leader)
   3. Hold the leader at the pose that should match the GoFa home, press ENTER to engage.
 
-Offline test, no robot, no leader, no LeRobot:   py leader_to_gofa.py --selftest
+Offline test, no robot, no leader, no LeRobot:   py main.py --selftest
 
 Keys:  ENTER or SPACE = engage / pause (clutch). Pause freezes the GoFa; engage again
        re-references the leader to wherever it is now, so there is no jump.
        ESC = quit.
-
-Mapping (relative, per GoFa joint):
-    target[j] = base[j] + sign[j] * scale[j] * (leader[src] - leader_ref[src])
-base = GoFa target at the moment of engaging, leader_ref = leader reading at that moment.
-A joint with no source (None) is HELD at its base value.
 
 Safety:
   - Target starts at the robot's CURRENT measured joints (no jump on start).
@@ -37,121 +37,14 @@ import time
 
 import numpy as np
 
-# ----------------------------- settings ---------------------------------
-PORT = 6510               # must match the UDP device (UCdevice) on the controller
-SOFT_RANGE_DEG = 30.0     # each joint may move +/- this much from its home angle
-MAX_SPEED_DEG_S = 30.0    # max speed of the target toward the desired value
-LEADER_HZ = 100.0         # leader polling rate (background thread)
-LEADER_STALE_S = 0.25     # leader data older than this -> hold last target
-MIN_LOCKED_J5_DEG = 20.0  # J5 must be at least this far from 0 when held (see Safety)
-GRIPPER_OPEN_ABOVE = 50.0 # leader gripper 0..100; above this counts as "open"
+from fakes import FakeEGM, FakeLeader
+from leader import LeaderThread, SO101Leader
+from mapping import PROFILES, build_mapping, check_wrist_singularity, desired_target, parse_list
+from safety import (LEADER_STALE_S, MAX_SPEED_DEG_S, SOFT_RANGE_DEG,
+                    clamp, is_fresh, soft_limits, step_toward)
 
-# GoFa joint index -> (leader source, sign, scale). None = hold the joint.
-# Leader sources are the SO101 joint names (the ".pos" suffix is added when reading).
-PROFILES = {
-    # Alternative: J5 locked, SO101 wrist_flex drives J4 (a swing only when J5 is bent ~90 deg).
-    "j5locked": [
-        ("shoulder_pan", +1, 1.0),    # J1
-        ("shoulder_lift", +1, 1.0),   # J2
-        ("elbow_flex", +1, 1.0),      # J3
-        ("wrist_flex", +1, 1.0),      # J4
-        None,                         # J5 held
-        ("wrist_roll", +1, 1.0),      # J6
-    ],
-    # DEFAULT: hold J4 (forearm roll, no SO101 equivalent); 5 GoFa joints match the 5 SO101 joints.
-    "j4locked": [
-        ("shoulder_pan", +1, 1.0),
-        ("shoulder_lift", +1, 1.0),
-        ("elbow_flex", +1, 1.0),
-        None,
-        ("wrist_flex", +1, 1.0),
-        ("wrist_roll", +1, 1.0),
-    ],
-}
-LEADER_JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex",
-                 "wrist_flex", "wrist_roll", "gripper"]
-# ------------------------------------------------------------------------
-
-
-# ------------------------------ leaders ---------------------------------
-class SO101Leader:
-    """Thin wrapper over LeRobot's SO101 leader. Returns {joint_name: value}."""
-
-    def __init__(self, port, leader_id):
-        # Import path / config verified for lerobot 0.7.0 (so_leader; fields port, use_degrees, id).
-        try:
-            from lerobot.teleoperators.so101_leader import SO101Leader as L, SO101LeaderConfig as C
-        except ImportError:
-            from lerobot.teleoperators.so_leader import SO101Leader as L, SO101LeaderConfig as C
-        cfg = C(port=port, id=leader_id, use_degrees=True)  # degrees for joints, 0..100 gripper
-        self._dev = L(cfg)
-        self._dev.connect(calibrate=False)  # never start an interactive calibration from here
-        if not self._dev.is_calibrated:
-            self._dev.disconnect()
-            raise SystemExit(
-                "Leader is not calibrated (or its calibration file does not match the motors). "
-                "Run calibrate_leader.bat (press ENTER to reuse a saved file, or calibrate again), "
-                "then start this script again.")
-
-    def read(self):
-        act = self._dev.get_action()
-        return {k.removesuffix(".pos"): float(v) for k, v in act.items()}
-
-    def close(self):
-        self._dev.disconnect()
-
-
-class FakeLeader:
-    """Sine waves on all joints, for --selftest."""
-
-    def __init__(self, amp=25.0):
-        self.t0 = time.perf_counter()
-        self.amp = amp
-        self.fail = False  # set True to simulate a dead leader
-
-    def read(self):
-        if self.fail:
-            raise IOError("simulated leader failure")
-        t = time.perf_counter() - self.t0
-        out = {n: self.amp * np.sin(2 * np.pi * 0.4 * t + i) for i, n in enumerate(LEADER_JOINTS[:5])}
-        out["gripper"] = 50.0 + 50.0 * np.sin(2 * np.pi * 0.2 * t)
-        return out
-
-    def close(self):
-        pass
-
-
-class LeaderThread(threading.Thread):
-    """Polls the leader at LEADER_HZ so a slow serial read can never delay the 4 ms EGM reply."""
-
-    def __init__(self, leader):
-        super().__init__(daemon=True)
-        self.leader = leader
-        self._lock = threading.Lock()
-        self._latest = None
-        self._stamp = 0.0
-        self.error = None
-        self.stop = False
-
-    def run(self):
-        period = 1.0 / LEADER_HZ
-        while not self.stop:
-            t0 = time.perf_counter()
-            try:
-                vals = self.leader.read()
-                with self._lock:
-                    self._latest, self._stamp = vals, time.perf_counter()
-                self.error = None
-            except Exception as e:  # keep running; the main loop holds the last target
-                self.error = e
-            time.sleep(max(0.0, period - (time.perf_counter() - t0)))
-
-    def get(self):
-        """(values or None, age in seconds)."""
-        with self._lock:
-            if self._latest is None:
-                return None, float("inf")
-            return dict(self._latest), time.perf_counter() - self._stamp
+PORT = 6510                # must match the UDP device (UCdevice) on the controller
+GRIPPER_OPEN_ABOVE = 50.0  # leader gripper 0..100; above this counts as "open"
 
 
 # ------------------------------- keys -----------------------------------
@@ -185,46 +78,10 @@ def start_keyboard_listener(keys):
     return listener
 
 
-# --------------------------- fake robot (selftest) -----------------------
-class _State:
-    def __init__(self, joints):
-        self.joint_angles = list(joints)
-
-
-class FakeEGM:
-    """Mimics the ABBRobotEGM calls used here; the 'robot' follows the target with a lag."""
-
-    def __init__(self, home):
-        self.meas = np.array(home, dtype=float)
-        self.sent = []
-        self._t = time.perf_counter()
-
-    def _tick(self):
-        time.sleep(0.004)
-        now = time.perf_counter()
-        self._dt = now - self._t
-        self._t = now
-
-    def receive_from_robot(self, timeout=1.0):
-        self._tick()
-        return True, _State(self.meas)
-
-    def receive_latest(self, timeout=0.5):
-        self._tick()
-        if self.sent:
-            self.meas += (self.sent[-1] - self.meas) * min(1.0, self._dt / 0.05)
-        return True, _State(self.meas), None
-
-    def send_to_robot(self, target):
-        self.sent.append(np.array(target, dtype=float))
-
-
 # ------------------------------- core loop -------------------------------
 def run(egm, leader_thread, keys, profile, signs, scales, soft_range, max_speed,
         allow_singular=False, log=print, status=True):
-    mapping = []
-    for j, m in enumerate(PROFILES[profile]):
-        mapping.append(None if m is None else (m[0], signs[j], scales[j]))
+    mapping = build_mapping(profile, signs, scales)
 
     log(f"Waiting for robot on UDP {PORT} ... (start the RAPID program)")
     while not keys.quit:
@@ -237,16 +94,9 @@ def run(egm, leader_thread, keys, profile, signs, scales, soft_range, max_speed,
     home = np.array(state.joint_angles, dtype=float)
     log("Connected. Home (start) joints [deg]:", np.round(home, 2))
 
-    held = [j for j, m in enumerate(mapping) if m is None]
-    if 4 in held and mapping[3] is not None and mapping[5] is not None \
-            and abs(home[4]) < MIN_LOCKED_J5_DEG and not allow_singular:
-        raise SystemExit(
-            f"Refusing to start: J5 is held at {home[4]:.1f} deg, too close to 0. "
-            "J4 and J6 axes coincide there (wrist singularity). Move the GoFa to a home pose "
-            f"with |J5| >= {MIN_LOCKED_J5_DEG:.0f} deg, or use --profile j4locked, "
-            "or pass --allow-singular if you really mean it.")
+    check_wrist_singularity(mapping, home, allow_singular)
 
-    lo, hi = home - soft_range, home + soft_range
+    lo, hi = soft_limits(home, soft_range)
     target = home.copy()
     base, ref = home.copy(), None
     engaged = False
@@ -266,7 +116,7 @@ def run(egm, leader_thread, keys, profile, signs, scales, soft_range, max_speed,
         measured = np.array(state.joint_angles, dtype=float)
 
         leader, age = leader_thread.get()
-        fresh = leader is not None and age < LEADER_STALE_S
+        fresh = leader is not None and is_fresh(age)
 
         if keys.toggle_requested:
             keys.toggle_requested = False
@@ -280,14 +130,8 @@ def run(egm, leader_thread, keys, profile, signs, scales, soft_range, max_speed,
                 log("\n[warn] no fresh leader data, cannot engage yet.")
 
         if engaged and fresh:
-            desired = base.copy()
-            for j, m in enumerate(mapping):
-                if m is not None:
-                    src, sign, scale = m
-                    desired[j] = base[j] + sign * scale * (leader[src] - ref[src])
-            desired = np.clip(desired, lo, hi)
-            max_step = max_speed * dt
-            target = target + np.clip(desired - target, -max_step, max_step)
+            desired = clamp(desired_target(mapping, base, leader, ref), lo, hi)
+            target = step_toward(target, desired, max_speed, dt)
 
             g_open = leader.get("gripper", 0.0) > GRIPPER_OPEN_ABOVE
             if g_open != gripper_open:  # TODO: drive the SCHUNK digital output here
@@ -295,7 +139,7 @@ def run(egm, leader_thread, keys, profile, signs, scales, soft_range, max_speed,
                 log(f"\n[gripper] leader says {'OPEN' if g_open else 'CLOSE'} (digital I/O not wired yet)")
         # not engaged, or leader stale/failed: target is simply held (retained target)
 
-        target = np.clip(target, lo, hi)
+        target = clamp(target, lo, hi)
         egm.send_to_robot(target)
 
         if status and now - last_print > 0.1:
@@ -372,13 +216,6 @@ def selftest():
 
 
 # --------------------------------- main ----------------------------------
-def parse_list(s, name):
-    vals = [float(x) for x in s.split(",")]
-    if len(vals) != 6:
-        raise SystemExit(f"--{name} needs 6 comma-separated numbers (J1..J6)")
-    return vals
-
-
 def main():
     global PORT
     ap = argparse.ArgumentParser(description="SO101 leader -> ABB GoFa over EGM")

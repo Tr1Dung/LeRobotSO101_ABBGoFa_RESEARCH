@@ -5,10 +5,10 @@ $out = Join-Path $PSScriptRoot "setup_report.txt"
 function W($t) { $t | Out-File -FilePath $out -Append -Encoding utf8 }
 
 W "== time: $(Get-Date)"
-Set-Location $PSScriptRoot
+Set-Location (Join-Path $PSScriptRoot "..\src")
 
 W "`n== 1. selftest with py (Python 3.14 + numpy)"
-try { W ((& py -I leader_to_gofa.py --selftest 2>&1) | Out-String) } catch { W "ERROR: $_" }
+try { W ((& py main.py --selftest 2>&1) | Out-String) } catch { W "ERROR: $_" }
 
 W "`n== 2. USB serial / COM ports"
 try {
