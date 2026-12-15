@@ -10,11 +10,14 @@ Files in src/:
 - mapping.py: which leader joint moves which GoFa joint
 - safety.py: limits (+/-30 deg from home, 30 deg/s max, stop on stale data)
 - leader.py: reads the SO101 leader arm
+- mujoco_twin.py: MuJoCo viewer & standalone backend (--mujoco, --mujoco-only)
 - fakes.py: pretend leader and robot, used only by --selftest
 - keyboard_joint_jog.py: moves GoFa joints from the keyboard
 
 Files in tools/:
-- run_leader.bat: start leader -> GoFa (every session)
+- run_leader.bat: start leader -> RobotStudio (every session)
+- run_twin.bat: start leader -> RobotStudio + MuJoCo in parallel
+- run_mujoco_only.bat: start leader -> MuJoCo only (no RobotStudio)
 - calibrate_leader.bat: calibrate the leader (once)
 - setup_lerobot.\*: install LeRobot (once per computer)
 - check_setup.\*: read-only report when something breaks

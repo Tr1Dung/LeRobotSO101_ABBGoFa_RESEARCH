@@ -40,6 +40,7 @@ import numpy as np
 from fakes import FakeEGM, FakeLeader
 from leader import LeaderThread, SO101Leader
 from mapping import PROFILES, build_mapping, check_wrist_singularity, desired_target, parse_list
+from mujoco_twin import MujocoEGM, MujocoTwin
 from safety import (LEADER_STALE_S, MAX_SPEED_DEG_S, SOFT_RANGE_DEG,
                     clamp, is_fresh, soft_limits, step_toward)
 
@@ -80,7 +81,7 @@ def start_keyboard_listener(keys):
 
 # ------------------------------- core loop -------------------------------
 def run(egm, leader_thread, keys, profile, signs, scales, soft_range, max_speed,
-        allow_singular=False, log=print, status=True):
+        allow_singular=False, twin=None, log=print, status=True):
     mapping = build_mapping(profile, signs, scales)
 
     log(f"Waiting for robot on UDP {PORT} ... (start the RAPID program)")
@@ -106,8 +107,14 @@ def run(egm, leader_thread, keys, profile, signs, scales, soft_range, max_speed,
     log("Hold the leader at the pose matching the GoFa home, then press ENTER to engage.")
 
     while not keys.quit:
+        if twin is not None and not twin.is_running():
+            log("\nMuJoCo viewer closed.")
+            break
         ok, state, _ = egm.receive_latest(timeout=0.5)
         if not ok:
+            if hasattr(egm, "viewer") and not egm.viewer.is_running():
+                log("\nMuJoCo viewer closed.")
+                break
             log("\n[warn] no packet from robot (RAPID stopped / EGM finished?)")
             continue
         now = time.perf_counter()
@@ -141,6 +148,8 @@ def run(egm, leader_thread, keys, profile, signs, scales, soft_range, max_speed,
 
         target = clamp(target, lo, hi)
         egm.send_to_robot(target)
+        if twin is not None:
+            twin.update(measured)
 
         if status and now - last_print > 0.1:
             tag = "ENG" if engaged and fresh else ("STALE" if engaged else "PAUSE")
@@ -228,6 +237,8 @@ def main():
     ap.add_argument("--max-speed", type=float, default=MAX_SPEED_DEG_S)
     ap.add_argument("--egm-port", type=int, default=PORT)
     ap.add_argument("--allow-singular", action="store_true")
+    ap.add_argument("--mujoco", metavar="XML", help="path to MuJoCo XML model for digital twin")
+    ap.add_argument("--mujoco-only", action="store_true", help="drive MuJoCo without RobotStudio/EGM")
     ap.add_argument("--selftest", action="store_true", help="offline test with a fake robot and leader")
     a = ap.parse_args()
 
@@ -235,29 +246,40 @@ def main():
         raise SystemExit(0 if selftest() else 1)
     if not a.leader_port or not a.leader_id:
         raise SystemExit("--leader-port and --leader-id are required (or use --selftest)")
+    if a.mujoco_only and not a.mujoco:
+        raise SystemExit("--mujoco-only requires --mujoco <path/to/model.xml>")
 
     PORT = a.egm_port
     signs, scales = parse_list(a.signs, "signs"), parse_list(a.scales, "scales")
 
-    from ABBRobotEGM import EGM
     leader = SO101Leader(a.leader_port, a.leader_id)
     lt = LeaderThread(leader)
     lt.start()
     keys = KeyState()
     start_keyboard_listener(keys)
+    twin = None
     try:
-        try:
-            egm_obj = EGM(port=PORT)
-        except OSError as e:
-            raise SystemExit(
-                f"UDP port {PORT} is already in use ({e}).\n"
-                "Another Python is still running, e.g. keyboard_joint_jog.py or an earlier "
-                "run_leader window. Close it (or end python.exe in Task Manager > Details), "
-                "then start this again.")
+        if a.mujoco_only:
+            egm_obj = MujocoEGM(a.mujoco)
+        else:
+            from ABBRobotEGM import EGM
+            try:
+                egm_obj = EGM(port=PORT)
+            except OSError as e:
+                raise SystemExit(
+                    f"UDP port {PORT} is already in use ({e}).\n"
+                    "Another Python is still running, e.g. keyboard_joint_jog.py or an earlier "
+                    "run_leader window. Close it (or end python.exe in Task Manager > Details), "
+                    "then start this again.")
+            if a.mujoco:
+                twin = MujocoTwin(a.mujoco)
+
         with egm_obj as egm:
             run(egm, lt, keys, a.profile, signs, scales, a.soft_range, a.max_speed,
-                allow_singular=a.allow_singular)
+                allow_singular=a.allow_singular, twin=twin)
     finally:
+        if twin is not None:
+            twin.close()
         lt.stop = True
         leader.close()
 
