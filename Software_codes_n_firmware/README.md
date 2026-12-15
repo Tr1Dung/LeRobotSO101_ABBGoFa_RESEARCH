@@ -15,10 +15,10 @@ Files in src/:
 - keyboard_joint_jog.py: moves GoFa joints from the keyboard
 
 Files in tools/:
-- run_leader.bat: start leader -> RobotStudio (every session)
-- run_twin.bat: start leader -> RobotStudio + MuJoCo in parallel
-- run_mujoco_only.bat: start leader -> MuJoCo only (no RobotStudio)
-- calibrate_leader.bat: calibrate the leader (once)
+- run_leader.bat: start leader -> RobotStudio (every session, default COM8)
+- run_twin.bat: start leader -> RobotStudio + MuJoCo in parallel (default COM9; pass `--leader-port COM8` if needed)
+- run_mujoco_only.bat: start leader -> MuJoCo only, no RobotStudio (default COM9; pass `--leader-port COM8` if needed)
+- calibrate_leader.bat: calibrate the leader (once, default COM8)
 - setup_lerobot.\*: install LeRobot (once per computer)
 - check_setup.\*: read-only report when something breaks
 
