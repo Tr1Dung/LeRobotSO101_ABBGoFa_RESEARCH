@@ -17,7 +17,7 @@ Diagnosed and resolved severe MuJoCo jitter caused by `QACC` numerical instabili
 3. Fix the MuJoCo simulation instability observed during `--mujoco-only` testing.
 
 ## Done
-- **COM9 & RobotStudio tools:** Updated `Software_codes_n_firmware/tools/run_leader.bat` and `calibrate_leader.bat` from `COM8` to `COM9` (`--leader-id my_leader`).
+- **COM8 vs COM9 separation:** Kept `Software_codes_n_firmware/tools/run_leader.bat` and `calibrate_leader.bat` on `COM8` (matching `main`) and documented `COM8` vs `COM9` in `Software_codes_n_firmware/README.md`.
 - **Modular MuJoCo integration:**
   - Added `Software_codes_n_firmware/src/mujoco_twin.py` containing:
     - `MujocoTwin`: passive MuJoCo viewer (`60 Hz` sync) driven kinematically (`mj_forward`) from RobotStudio's measured joint angles so it never blocks the `4 ms` EGM loop.
