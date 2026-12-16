@@ -1,0 +1,17 @@
+{
+  "env": {
+    "name": "gym_hil",
+    "task": "PandaPickCubeGamepad-v0",
+    "fps": 10
+  },
+  "dataset": {
+    "repo_id": "local/il_gym",
+    "root": null,
+    "task": "pick_cube"
+  },
+  "policy": {
+    "type": "act",
+    "pretrained_path": "D:\\Lerobot\\SO101_GOFA_RESEARCH\\sim_il_missions\\outputs\\train\\il_sim_test\\checkpoints\\last\\pretrained_model",
+    "device": "cpu"
+  }
+}

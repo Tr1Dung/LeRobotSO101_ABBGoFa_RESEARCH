@@ -9,7 +9,7 @@ Applied every cycle before a target is sent to the robot:
 import numpy as np
 
 SOFT_RANGE_DEG = 30.0     # each joint may move +/- this much from its home angle
-MAX_SPEED_DEG_S = 30.0    # max speed of the target toward the desired value
+MAX_SPEED_DEG_S = 120    # max speed of the target toward the desired value
 LEADER_STALE_S = 0.25     # leader data older than this -> hold last target
 
 
